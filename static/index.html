@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本地离线 RAG 知识库</title>
+    <link rel="stylesheet" href="/static/css/dark-theme.css">
+</head>
+<body>
+    <!-- 移动端菜单按钮 -->
+    <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()">☰</button>
+
+    <div class="app-container">
+        <!-- 左侧边栏 -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>📚 RAG 知识库</h1>
+                <span class="version">v2.0 多模型版</span>
+            </div>
+
+            <!-- 模型选择器 -->
+            <div class="model-selector">
+                <div class="model-label">🤖 当前模型</div>
+                <div class="model-current" id="currentModelName" onclick="toggleModelPanel()">
+                    <span class="model-name">加载中...</span>
+                    <span class="model-arrow">▼</span>
+                </div>
+                <div class="model-panel" id="modelPanel">
+                    <div class="model-panel-header">
+                        <span>选择模型</span>
+                        <button class="settings-btn" onclick="openSettings()">⚙️ 设置</button>
+                    </div>
+                    <div class="model-list" id="modelList">
+                        <!-- 动态填充 -->
+                    </div>
+                    <div class="model-panel-footer">
+                        <div class="model-tip">💡 标记"需下载"的模型需手动下载 .gguf 文件放入 models/llm/ 目录</div>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')">
+                    <span class="icon">💬</span>
+                    <span>对话查询</span>
+                </button>
+                <button class="nav-btn" data-tab="docs" onclick="switchTab('docs')">
+                    <span class="icon">📄</span>
+                    <span>文档管理</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="theme-btn" onclick="toggleTheme()">🌙 切换主题</button>
+            </div>
+        </aside>
+
+        <!-- 右侧主内容区 -->
+        <main class="main-content">
+            <!-- 对话查询 Tab -->
+            <div id="tab-chat" class="tab-panel active">
+                <div class="chat-header">
+                    <h2>💬 智能问答</h2>
+                    <div class="chat-header-right">
+                        <span class="model-badge" id="modelBadge">本地模型</span>
+                        <button class="clear-btn" onclick="exportChat()">📥 导出</button>
+                        <button class="clear-btn" onclick="clearChat()">🗑️ 清空会话</button>
+                    </div>
+                </div>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message ai-message" id="welcomeMessage">
+                        <div class="message-avatar">🤖</div>
+                        <div class="message-content">
+                            <p>你好！我是本地离线知识库问答助手。现在是离线模式的<strong id="welcomeModelName">本地模型</strong>，若想用联网的模型，请手动切换。</p>
+                            <p>请先在「文档管理」中上传知识文档，然后在这里向我提问。</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="输入你的问题..." onkeypress="if(event.key==='Enter') sendMessage()">
+                    <button class="send-btn" onclick="sendMessage()">发送 ➤</button>
+                </div>
+            </div>
+
+            <!-- 文档管理 Tab -->
+            <div id="tab-docs" class="tab-panel">
+                <div class="docs-header">
+                    <h2>📄 文档管理</h2>
+                    <div style="display:flex;gap:8px;">
+                        <button class="refresh-btn" onclick="loadDocList()">🔄 刷新</button>
+                        <button class="refresh-btn" style="border-color:var(--accent);color:var(--accent);" onclick="showResetConfirm()">🗑️ 重置</button>
+                    </div>
+                </div>
+
+                <!-- 统计信息 -->
+                <div class="stats-bar" id="statsBar">
+                    <div class="stat-item">📁 文件: <span class="stat-value" id="statFiles">-</span></div>
+                    <div class="stat-item">📦 文本块: <span class="stat-value" id="statChunks">-</span></div>
+                </div>
+
+                <!-- 文档搜索 -->
+                <div class="doc-search-bar">
+                    <div class="doc-search-wrapper">
+                        <input type="text" class="doc-search-input" id="docSearchInput" placeholder="搜索文档名称..." oninput="filterDocList()">
+                    </div>
+                </div>
+
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <p>拖拽文件到此处上传</p>
+                    <p class="upload-hint">支持 .txt / .md / .pdf / .docx 格式</p>
+                    <input type="file" id="fileInput" accept=".txt,.md,.pdf,.docx" style="display:none" onchange="handleFileSelect(this)">
+                    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">选择文件上传</button>
+                </div>
+                <div class="doc-list" id="docList">
+                    <p class="empty-hint">暂无已入库文档</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>⚙️ 模型设置</h3>
+                <button class="modal-close" onclick="closeSettings()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-section">
+                    <h4>🌐 在线 API 配置</h4>
+                    <p class="settings-hint">配置在线 API 后可在模型列表中选择使用</p>
+
+                    <div class="form-group">
+                        <label>API Key</label>
+                        <input type="password" id="apiKey" placeholder="sk-xxx">
+                    </div>
+                    <div class="form-group">
+                        <label>API 地址</label>
+                        <input type="text" id="baseUrl" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+                    </div>
+                    <div class="form-group">
+                        <label>模型名称</label>
+                        <input type="text" id="modelName" placeholder="gpt-3.5-turbo" value="gpt-3.5-turbo">
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <h4>🔄 备用 API（可选）</h4>
+                    <div class="form-group">
+                        <label>备用 API Key</label>
+                        <input type="password" id="apiKey2" placeholder="备用接口 Key">
+                    </div>
+                    <div class="form-group">
+                        <label>备用 API 地址</label>
+                        <input type="text" id="baseUrl2" placeholder="如 https://api.deepseek.com/v1">
+                    </div>
+                    <div class="form-group">
+                        <label>备用模型名称</label>
+                        <input type="text" id="modelName2" placeholder="如 deepseek-chat">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeSettings()">取消</button>
+                <button class="btn-save" onclick="saveOnlineConfig()">保存配置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重置确认弹窗 -->
+    <div class="modal-overlay confirm-modal" id="resetConfirmModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>⚠️ 确认重置</h3>
+                <button class="modal-close" onclick="closeResetConfirm()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="confirm-icon">🗑️</div>
+                <div class="confirm-title">确定要重置向量库吗？</div>
+                <div class="confirm-desc" id="resetConfirmDesc">
+                    此操作将清空所有已入库的文档和文本块，无法恢复。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeResetConfirm()">取消</button>
+                <button class="btn-danger" onclick="confirmReset()">确认重置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文档预览弹窗 -->
+    <div class="modal-overlay" id="previewModal">
+        <div class="modal preview-modal">
+            <div class="modal-header">
+                <h3 id="previewTitle">📄 文档预览</h3>
+                <button class="modal-close" onclick="closePreview()">✕</button>
+            </div>
+            <div class="modal-body" id="previewBody">
+                <p class="empty-hint">加载中...</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closePreview()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# FastAPI + LangChain + Chroma Offline RAG Dependencies
+# Note: llama-cpp-python needs to be installed separately via whl file
+
+fastapi>=0.100.0
+uvicorn>=0.23.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.6
+
+# LangChain
+langchain>=0.2.0
+langchain-community>=0.2.0
+langchain-core>=0.2.0
+langchain-text-splitters>=0.2.0
+langchain-openai>=0.1.0
+
+# Vector Database
+chromadb>=0.4.0
+
+# Document Parsing
+python-docx>=0.8.11
+pypdf>=3.0.0
+pdfplumber>=0.10.0
+markdown>=3.4.0
+
+# Embedding Model
+sentence-transformers>=2.2.0
